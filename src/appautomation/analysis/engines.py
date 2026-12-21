@@ -41,15 +41,40 @@ class EasyOcrEngine(OcrEngine):
 
 class PaddleOcrEngine(OcrEngine):
     def __init__(self, gpu: bool = True):  # noqa: ARG002 - PaddleOCR picks the device itself
-        from paddleocr import PaddleOCR
-        from ppocr.utils.logging import get_logger
+        root_logger = logging.getLogger()
+        root_level = root_logger.level
+        paddle_logger = None
+        paddle_level = None
+        try:
+            # Import itself can change the root level, so snapshot before both
+            # PaddleOCR and ppocr's logging module are loaded.
+            from paddleocr import PaddleOCR
+            from ppocr.utils.logging import get_logger
 
-        get_logger().setLevel(logging.ERROR)
-        self._reader = PaddleOCR(use_angle_cls=True, lang="en")
+            paddle_logger = get_logger()
+            paddle_level = paddle_logger.level
+            self._paddle_logger = paddle_logger
+            paddle_logger.setLevel(logging.ERROR)
+            self._reader = PaddleOCR(use_angle_cls=True, lang="en")
+        finally:
+            # PaddleOCR changes the root level during initialization. Restore
+            # both process-wide levels so the app's INFO run log remains active.
+            root_logger.setLevel(root_level)
+            if paddle_logger is not None and paddle_level is not None:
+                paddle_logger.setLevel(paddle_level)
 
     def read_lines(self, image: np.ndarray) -> List[str]:
         words: List[str] = []
-        for page in self._reader.ocr(image, cls=True):
+        root_logger = logging.getLogger()
+        root_level = root_logger.level
+        paddle_level = self._paddle_logger.level
+        try:
+            self._paddle_logger.setLevel(logging.ERROR)
+            pages = self._reader.ocr(image, cls=True)
+        finally:
+            root_logger.setLevel(root_level)
+            self._paddle_logger.setLevel(paddle_level)
+        for page in pages:
             for line in page or []:
                 words.append(re.sub(r"[^A-Za-z0-9. ]", "", line[1][0]).strip())
         return words
@@ -81,7 +106,9 @@ def create_engine(name: str = "auto", gpu: bool = True,
     if name != "auto":
         if name not in factories:
             raise ValueError(f"Unknown OCR engine '{name}'. Choose from: auto, {', '.join(factories)}")
-        return factories[name]()
+        engine = factories[name]()
+        logger.info("Using OCR engine: %s", name)
+        return engine
 
     for candidate, factory in factories.items():
         try:

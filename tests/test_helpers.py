@@ -20,6 +20,23 @@ def test_google_info_with_hours():
     assert search_google_info("Fastest 1hr 5 min (23.4 km) traffic") == (23.4, 65)
 
 
+def test_google_info_live_maps_format_with_ocr_zero_confusion():
+    assert search_google_info("8 hr 2O min 851 km Fastest route") == (851.0, 500)
+    assert search_google_small("8 hr 20 min 851 km Fastest route") == (851.0, 500)
+
+
+def test_google_info_exact_hours_without_minutes():
+    assert search_google_info("8 hr (851 km)") == (851.0, 480)
+
+
+def test_google_info_comma_formatted_distance():
+    assert search_google_info("1 hr 20 min (1,234.5 km)") == (1234.5, 80)
+
+
+def test_google_info_isolated_ocr_o_for_zero_minutes():
+    assert search_google_info("8 hr O min 851 km") == (851.0, 480)
+
+
 def test_google_info_no_match():
     assert search_google_info("nothing here") == (0.0, 0)
 
@@ -38,6 +55,7 @@ def test_search_price_missing_decimal_point():
 
 @pytest.mark.parametrize("task,city,path,key", [
     ("BOLT_NYC", "NYC", "NYC", "BOLT"),
+    ("GOOGLE_MEL", "MEL", "MEL", "GOOGLE"),
     ("MIA_DROPOFF", "MIA", "MIA_DROPOFF", "DEFAULT"),
     ("NYC", "NYC", "NYC", "DEFAULT"),
     ("TIME_NYC", "TIME_NYC", "TIME_NYC", "TIME"),
