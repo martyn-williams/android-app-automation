@@ -7,12 +7,14 @@ dist/
 .pytest_cache/
 .venv/
 venv/
+.android-sdk/
 
-# IDE
+# IDE / OS
 .idea/
 .vscode/
 .vs/
 .spyproject/
+.DS_Store
 
 # Secrets & local configuration -- NEVER commit these
 config.yaml

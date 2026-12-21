@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from typing import List
 
@@ -15,6 +16,10 @@ from .ui_resource import UiResource
 logger = logging.getLogger(__name__)
 
 DIRECTIONS = "Directions"
+_VALID_DRIVING_MODE = re.compile(
+    r"^Driving mode:\s*(?:\d+\s*hr(?:\s+\d+(?:\s*min)?)?|\d+\s*min)$",
+    re.IGNORECASE,
+)
 
 
 class Google(App):
@@ -61,8 +66,8 @@ class Google(App):
 
         self.screenshot("G")
 
-        selected = rh.dev(descriptionStartsWith="Selected")
-        if len(selected) == 0:
+        selected = self._selected_route(rh)
+        if selected is None:
             logger.error("GOOGLE error: NO valid route found")
             return False
         logger.info("GOOGLE route: %s", selected.info["contentDescription"])
@@ -77,6 +82,18 @@ class Google(App):
 
         logger.info("GOOGLE FINISH")
         return True
+
+    @staticmethod
+    def _selected_route(rh):
+        """Return the selected route element for old and current Maps UIs."""
+        selected = rh.dev(descriptionStartsWith="Selected")
+        if len(selected) > 0:
+            return selected[0]
+        for candidate in rh.dev(descriptionStartsWith="Driving mode:"):
+            description = candidate.info.get("contentDescription", "")
+            if _VALID_DRIVING_MODE.fullmatch(description):
+                return candidate
+        return None
 
     # ------------------------------------------------------------------ #
     @staticmethod
